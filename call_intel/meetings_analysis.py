@@ -110,7 +110,7 @@ def cas_convs(since, until=None):
     from cas_sync import conversations
     a = datetime.date.fromisoformat(since); b = datetime.date.fromisoformat(until) if until else datetime.date.today(); out = {}
     while a <= b:
-        e_ = min(a + datetime.timedelta(days=80), b)
+        e_ = min(a + datetime.timedelta(days=int(os.environ.get("CI_CAS_CHUNK_DAYS", "10"))), b)
         for x in conversations(str(a), str(e_)): out[x['LeadtransitId']] = x
         a = e_ + datetime.timedelta(days=1)
     return list(out.values())
