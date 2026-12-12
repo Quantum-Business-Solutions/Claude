@@ -569,3 +569,32 @@ the ones where the doc was WRONG. The larger set of ADDITIONS is still outstandi
   - the write endpoints are entirely absent from the runbook
   - name normalisation (NFKD, strip to a-z) for pattern construction; O'Dell-class crashes
   - ai__contact_verified_date and D="2026-08-17" hardcoded in 10 scripts
+
+---
+
+# Database-wide cleanup findings (2026-12-12)
+
+Mirrors the "Contact enrichment and validation" process page in ClientCommand. All counts are from the QBS portal on 2026-12-12. No personal data is recorded here.
+
+## Where did they go (contacts marked No Longer with Company)
+- Best source: FullEnrich `people/match` by LinkedIn URL. 25 of 30 resolved (83%), 1 Firecrawl credit per hit, a miss is free, matched live LinkedIn on 10 of 10. Never use its `people/lookup` (same data, 10 credits).
+- BlitzAPI: 26 of 30 resolved but snapshots are stale (missed 4 of 10 October-2026 job changes). Fallback only.
+- ZoomInfo by stored id: weakest (11 of 17 agreed with LinkedIn-based sources, wrong person at least twice).
+- LinkedIn reads through Unipile: accurate, about 93 seconds each. Spot-checks only (about 40 a day) to protect the account.
+- Of 26 resolved: 27% still at the old company (the status was wrong), 65% at a different employer (about a third self-employed), 8% retired or sabbatical. 59 of 60 sampled contacts had no associated company any more.
+- Run started 2026-12-12 over the contacts with a LinkedIn URL (read-only, verdict per contact: STILL_AT_OLD_COMPANY, MOVED, SELF_EMPLOYED_OR_RETIRED, NOT_FOUND, AMBIGUOUS). Write-back only after the counts are reviewed.
+
+## Needs Updated
+- Cleanup workflow 1671923764 sets Contact Needs Updated = Needs Updated and blanks email and job title when a contact becomes No Longer with Company.
+- Workflow 1829121879 sets Updated only when the EMAIL changes after the flag. It ignores phone, employer, status and verified-LinkedIn changes. Flipped 67 contacts ever.
+- 17,557 flagged: 95% have a dead status, 91% have no email. 849 are flagged with a live status (worked after the flag, flag stale). 44 alive, valid-email, no-bounce contacts were flipped to Updated.
+
+## Rules that held up
+1. Dry run, then counts, then write.
+2. Undo file saved BEFORE each write; stop if it cannot be saved.
+3. Audit enabled workflows before changing a status or creating records (sequences, voicemail drops, SMS, credit-spending enrichment).
+4. A dead status is not "needs updating": find where the person went; re-associate only after a LinkedIn check.
+5. For people who left, clear the company Main Phone (`main_phone`) and keep Phone Number and Mobile.
+6. Email acceptance: domain plausibly the CRM company AND MillionVerifier ok; catch-all accepted only when two independent sources return the identical address; store source, verifier result and date.
+
+Full detail, costs and the ClientCommand actions are on the ClientCommand process page `contact-enrichment-and-validation` and in the clientcommand repo manual `docs/manual/team/contact-validation.md`.
