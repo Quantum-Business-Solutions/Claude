@@ -36,11 +36,15 @@ if not a.skip_sync:
 
 # 2 find the window's calls that Call Intel has not processed ----------------------------------
 FIELDS = ['hs_timestamp', 'call_intel', 'ai__signal_source', props.TRANSCRIPT, 'hs_call_summary', 'hs_ai_summary', 'hs_call_transcript_tracked_terms', 'hs_call_body']
+# Calls that arrive from automated sources (e.g. the Alex AI caller, logged by 'ClientCommand - Webhook') are not rep calls and number in the
+# thousands a week: leave them out of scoring (and out of the 9,900-result search window). Override with CI_SKIP_SOURCES (comma separated; '' = none).
+SKIP_SOURCES = [x.strip() for x in os.environ.get('CI_SKIP_SOURCES', 'ClientCommand - Webhook').split(',') if x.strip()]
 ids, after = [], 0
 while True:     # search only lists the week's call ids (timestamps are indexed long ago); properties are then READ, which is always current
     r = hs('POST', '/crm/v3/objects/calls/search', {'filterGroups': [{'filters': [
         {'propertyName': 'hs_timestamp', 'operator': 'GTE', 'value': ms(d_from - datetime.timedelta(days=1))},
-        {'propertyName': 'hs_timestamp', 'operator': 'LT', 'value': ms(d_to + datetime.timedelta(days=1))}]}], 'limit': 100, 'after': after, 'properties': ['hs_timestamp']})
+        {'propertyName': 'hs_timestamp', 'operator': 'LT', 'value': ms(d_to + datetime.timedelta(days=1))}]
+        + [{'propertyName': 'hs_object_source_detail_1', 'operator': 'NEQ', 'value': v} for v in SKIP_SOURCES]}], 'limit': 100, 'after': after, 'properties': ['hs_timestamp']})
     ids += [x['id'] for x in r['results']]; nx = (r.get('paging') or {}).get('next', {}).get('after')
     if not nx or int(nx) >= 9900: break
     after = nx
