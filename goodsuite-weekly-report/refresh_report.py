@@ -367,7 +367,7 @@ def update_box(S, stamp, pull):
             'Records with no owner are call records the dialer creates without a person, and most have no outcome. Calls are counted by Central Time week, Monday to Sunday, and the current week is still in progress. '
             'Calls from Nov 17 on have not been scored by the call analysis, so the what-prospects-said section is unchanged.</p></section>'
             % (fmt_d(S["today"]), pull.split(", ")[-1].replace(" CT", "") + " CT", pull, n(S["total"]), fmt_d(HISTORY_START),
-               "".join("<li>%s</li>\n" % b for b in bullets), weeks_tbl, days_tbl, caller_tbl))
+               "".join("<li>%s</li>\n" % b.replace("<b>Calls and conversations.</b>", "<b>Volume and conversations.</b>", 1) for b in bullets), weeks_tbl, days_tbl, caller_tbl))
 
 # ------------------------------------------------------------------ page patching
 class Abort(Exception): pass
@@ -491,6 +491,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="build the page but do not publish it")
     ap.add_argument("--out", help="write the built html to this file")
+    ap.add_argument("--cache", help="json file: reuse pulled calls if present, save them if not (testing)")
     ap.add_argument("--from-file", help="start from this html file instead of the live page (testing)")
     a = ap.parse_args()
     cc = CC()
@@ -498,7 +499,13 @@ def main():
     now_ct = now_utc.astimezone(CT)
     stamp = "%s %d, %d, %s CT" % (now_ct.strftime("%b"), now_ct.day, now_ct.year, now_ct.strftime("%-I:%M %p"))
     labels, owners = load_labels(cc), load_owners(cc)
-    rows = pull_calls(cc, HISTORY_START, now_utc)
+    if a.cache and os.path.exists(a.cache):
+        rows = json.load(open(a.cache))
+        for r in rows: r["ts"] = dt.datetime.fromisoformat(r["ts"])
+    else:
+        rows = pull_calls(cc, HISTORY_START, now_utc)
+        if a.cache:
+            json.dump([dict(r, ts=r["ts"].isoformat()) for r in rows], open(a.cache, "w"))
     pull = stamp  # the calls were pulled seconds ago
     S = build_stats(rows, labels, owners, now_ct)
     if len(S["full"]) < 8:
