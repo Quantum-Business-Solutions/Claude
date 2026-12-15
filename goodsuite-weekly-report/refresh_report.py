@@ -29,6 +29,7 @@ HISTORY_START = dt.date(2026, 10, 12)  # first Monday shown in the Calling table
 SHORT_MS = 20000
 TARGETS = {"calls": 1200, "per100": 6.0, "meet": 4, "noout": 10.0}
 CALLER_TEAM = "Telemarketing Team"
+MIN_CALLER_CALLS = 100  # calls in the last 28 days to be listed as a caller
 LOGGED = {"Meeting Scheduled", "Connected with DM - Qualified", "Connected with DM - Not Now",
           "Connected with DM - Callback Scheduled", "Not Decision Maker",
           "Connected with DM - Not Interested", "Not a Fit"}
@@ -164,7 +165,8 @@ def fmt_d(d, year=False):
 def build_stats(rows, labels, owners, now_ct):
     today = now_ct.date()
     cur_start = monday(today)
-    callers = sorted({v["name"] for v in owners.values() if CALLER_TEAM in v["teams"]})
+    recent = Counter(r["owner"] for r in rows if r["owner"] and r["ts"].astimezone(CT).date() >= today - dt.timedelta(days=28))
+    callers = sorted({v["name"] for k, v in owners.items() if CALLER_TEAM in v["teams"] and recent[k] >= MIN_CALLER_CALLS})
     def who(o):
         n = owners.get(o, {}).get("name") if o else None
         return n if n in callers else "Others"
@@ -317,9 +319,11 @@ def build_narrative(S, stamp, pull):
     bullets.append("<b>The callers</b> (%s, then %s). %s. Account executives and dialer records with no owner made %s and %s."
                    % (fmt_d(pw), fmt_d(fw), "; ".join(cs), n(oth[0]), n(oth[1])))
     bullets.append("<b>Outcomes.</b> No outcome is %d%% of calls in %s and %d%% in %s. %s of the %s calls with no outcome in the last two full weeks have no call length recorded rather than being short calls, "
-                   "and %s have no owner. Only %d calls under 20 seconds have no outcome in those two weeks."
+                   "and %s have no owner. %s"
                    % (pct(B["noout"], B["calls"]), lab(pw), pct(A["noout"], A["calls"]), lab(fw), n(nolen2), n(noout2),
-                      n(A["unowned_noout"] + B["unowned_noout"]), A["noout_short"] + B["noout_short"]))
+                      n(A["unowned_noout"] + B["unowned_noout"]),
+                      ("No calls under 20 seconds are missing an outcome." if A["noout_short"] + B["noout_short"] == 0 else
+                       "%d calls under 20 seconds are missing an outcome." % (A["noout_short"] + B["noout_short"]))))
     if C:
         bullets.append("<b>This week so far (%s to today):</b> %s calls with %d logged conversations and %d Meeting Scheduled. Outcomes are often added after the call, so treat this week as early."
                        % (fmt_d(S["cur"]), n(C["calls"]), C["logged"], C["meet"]))
