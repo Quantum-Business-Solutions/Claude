@@ -1,0 +1,29 @@
+name: GoodSuite weekly report refresh
+
+# Refreshes the calling numbers on GoodSuite's Weekly Executive Report in Client Command.
+# Plain script, no AI, no API credits. Needs one repository secret: CLIENTCOMMAND_URL.
+on:
+  schedule:
+    # Weekdays, about 7:00 AM, 12:00 PM and 4:30 PM Central (UTC times, so an hour earlier in summer)
+    - cron: "0 13 * * 1-5"
+    - cron: "0 18 * * 1-5"
+    - cron: "30 22 * * 1-5"
+  workflow_dispatch: {}
+
+concurrency:
+  group: goodsuite-weekly-report
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Refresh the report
+        env:
+          CLIENTCOMMAND_URL: ${{ secrets.CLIENTCOMMAND_URL }}
+        run: python3 -I goodsuite-weekly-report/refresh_report.py
